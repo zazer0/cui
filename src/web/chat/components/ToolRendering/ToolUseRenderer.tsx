@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages/messages';
 import type { ChatMessage, ToolResult } from '../../types';
+import type { SubagentActivity } from '@/services/subagent-activity-parser';
 import { ToolLabel } from './ToolLabel';
 import { ToolContent } from './ToolContent';
 
@@ -19,16 +20,22 @@ interface ToolUseRendererProps {
   childrenMessages?: Record<string, ChatMessage[]>;
   expandedTasks?: Set<string>;
   onToggleTaskExpanded?: (toolUseId: string) => void;
+  subagentActivity?: SubagentActivity;
+  isActivityExpanded?: boolean;
+  onToggleActivity?: () => void;
 }
 
-export function ToolUseRenderer({ 
-  toolUse, 
-  toolResult, 
+export function ToolUseRenderer({
+  toolUse,
+  toolResult,
   toolResults = {},
   workingDirectory,
   childrenMessages = {},
   expandedTasks = new Set(),
-  onToggleTaskExpanded
+  onToggleTaskExpanded,
+  subagentActivity,
+  isActivityExpanded,
+  onToggleActivity
 }: ToolUseRendererProps) {
   return (
     <>
@@ -45,6 +52,9 @@ export function ToolUseRenderer({
         toolUseId={toolUse.id}
         childrenMessages={childrenMessages}
         toolResults={toolResults}
+        subagentActivity={subagentActivity}
+        isActivityExpanded={isActivityExpanded}
+        onToggleActivity={onToggleActivity}
       />
     </>
   );

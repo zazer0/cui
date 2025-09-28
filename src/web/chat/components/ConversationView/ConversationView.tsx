@@ -27,11 +27,14 @@ export function ConversationView() {
     currentPermissionRequest,
     childrenMessages,
     expandedTasks,
+    subagentActivities,
+    expandedActivities,
     clearMessages,
     addMessage,
     setAllMessages,
     handleStreamMessage,
     toggleTaskExpanded,
+    toggleActivityExpanded,
     clearPermissionRequest,
     setPermissionRequest,
   } = useConversationMessages({
@@ -282,12 +285,15 @@ export function ConversationView() {
         </div>
       )}
 
-      <MessageList 
+      <MessageList
         messages={messages}
         toolResults={toolResults}
         childrenMessages={childrenMessages}
         expandedTasks={expandedTasks}
         onToggleTaskExpanded={toggleTaskExpanded}
+        subagentActivities={subagentActivities}
+        expandedActivities={expandedActivities}
+        onToggleActivityExpanded={toggleActivityExpanded}
         isLoading={isLoading}
         isStreaming={!!streamingId}
       />

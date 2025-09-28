@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CornerDownRight } from 'lucide-react';
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages/messages';
 import type { ChatMessage, ToolResult } from '../../types';
+import type { SubagentActivity } from '@/services/subagent-activity-parser';
 import { ReadTool } from './tools/ReadTool';
 import { EditTool } from './tools/EditTool';
 import { WriteTool } from './tools/WriteTool';
@@ -12,6 +13,7 @@ import { WebTool } from './tools/WebTool';
 import { TaskTool } from './tools/TaskTool';
 import { PlanTool } from './tools/PlanTool';
 import { FallbackTool } from './tools/FallbackTool';
+import { SubagentActivityPanel } from '../SubagentActivityPanel';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/web/chat/components/ui/collapsible';
 
 interface ToolContentProps {
@@ -22,16 +24,22 @@ interface ToolContentProps {
   toolUseId?: string;
   childrenMessages?: Record<string, ChatMessage[]>;
   toolResults?: Record<string, any>;
+  subagentActivity?: SubagentActivity;
+  isActivityExpanded?: boolean;
+  onToggleActivity?: () => void;
 }
 
-export function ToolContent({ 
-  toolName, 
-  toolInput, 
-  toolResult, 
-  workingDirectory, 
-  toolUseId, 
-  childrenMessages, 
-  toolResults
+export function ToolContent({
+  toolName,
+  toolInput,
+  toolResult,
+  workingDirectory,
+  toolUseId,
+  childrenMessages,
+  toolResults,
+  subagentActivity,
+  isActivityExpanded,
+  onToggleActivity
 }: ToolContentProps) {
   const [isErrorExpanded, setIsErrorExpanded] = useState(false);
   // Extract result content - handle both string and ContentBlockParam[] formats
@@ -159,6 +167,17 @@ export function ToolContent({
       );
     
     case 'Task':
+      // If we have subagent activity data, use the rich panel
+      if (subagentActivity) {
+        return (
+          <SubagentActivityPanel
+            activity={subagentActivity}
+            isExpanded={isActivityExpanded}
+            onToggle={onToggleActivity}
+          />
+        );
+      }
+      // Otherwise fall back to the simple TaskTool display
       return (
         <TaskTool
           input={toolInput}

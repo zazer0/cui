@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { MessageItem } from './MessageItem';
 import type { ChatMessage, ToolResult } from '../../types';
+import type { SubagentActivity } from '@/services/subagent-activity-parser';
 
 export interface MessageListProps {
   messages: ChatMessage[];
@@ -8,17 +9,23 @@ export interface MessageListProps {
   childrenMessages?: Record<string, ChatMessage[]>;
   expandedTasks?: Set<string>;
   onToggleTaskExpanded?: (toolUseId: string) => void;
+  subagentActivities?: Map<string, SubagentActivity>;
+  expandedActivities?: Set<string>;
+  onToggleActivityExpanded?: (activityId: string) => void;
   isLoading?: boolean;
   isStreaming?: boolean;
 }
 
-export const MessageList: React.FC<MessageListProps> = ({ 
-  messages, 
-  toolResults = {}, 
-  childrenMessages = {}, 
-  expandedTasks = new Set(), 
+export const MessageList: React.FC<MessageListProps> = ({
+  messages,
+  toolResults = {},
+  childrenMessages = {},
+  expandedTasks = new Set(),
   onToggleTaskExpanded,
-  isLoading, 
+  subagentActivities = new Map(),
+  expandedActivities = new Set(),
+  onToggleActivityExpanded,
+  isLoading,
   isStreaming
 }) => {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -69,13 +76,16 @@ export const MessageList: React.FC<MessageListProps> = ({
         {messageGroups.map((group, groupIndex) => (
           <div key={`group-${groupIndex}`} className="flex flex-col gap-2 px-4 box-border">
             {group.messages.map((message, messageIndex) => (
-              <MessageItem 
-                key={message.messageId} 
-                message={message} 
+              <MessageItem
+                key={message.messageId}
+                message={message}
                 toolResults={toolResults}
                 childrenMessages={childrenMessages}
                 expandedTasks={expandedTasks}
                 onToggleTaskExpanded={onToggleTaskExpanded}
+                subagentActivities={subagentActivities}
+                expandedActivities={expandedActivities}
+                onToggleActivityExpanded={onToggleActivityExpanded}
                 isFirstInGroup={messageIndex === 0}
                 isLastInGroup={messageIndex === group.messages.length - 1}
                 isStreaming={isStreaming}

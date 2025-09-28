@@ -6,6 +6,7 @@ import { ToolUseRenderer } from '../ToolRendering/ToolUseRenderer';
 import { CodeHighlight } from '../CodeHighlight';
 import type { ChatMessage, ToolResult } from '../../types';
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages/messages';
+import type { SubagentActivity } from '@/services/subagent-activity-parser';
 
 interface MessageItemProps {
   message: ChatMessage;
@@ -13,6 +14,9 @@ interface MessageItemProps {
   childrenMessages?: Record<string, ChatMessage[]>;
   expandedTasks?: Set<string>;
   onToggleTaskExpanded?: (toolUseId: string) => void;
+  subagentActivities?: Map<string, SubagentActivity>;
+  expandedActivities?: Set<string>;
+  onToggleActivityExpanded?: (activityId: string) => void;
   isFirstInGroup?: boolean;
   isLastInGroup?: boolean;
   isStreaming?: boolean;
@@ -74,13 +78,16 @@ const markdownComponents = {
   }
 };
 
-export function MessageItem({ 
-  message, 
-  toolResults = {}, 
-  childrenMessages = {}, 
-  expandedTasks = new Set(), 
+export function MessageItem({
+  message,
+  toolResults = {},
+  childrenMessages = {},
+  expandedTasks = new Set(),
   onToggleTaskExpanded,
-  isFirstInGroup = true, 
+  subagentActivities = new Map(),
+  expandedActivities = new Set(),
+  onToggleActivityExpanded,
+  isFirstInGroup = true,
   isLastInGroup = true,
   isStreaming = false
 }: MessageItemProps) {
@@ -193,7 +200,9 @@ export function MessageItem({
             const toolResult = toolResults[block.id];
             const isLoading = !toolResult || toolResult.status === 'pending';
             const shouldBlink = isLoading && isStreaming;
-            
+            const subagentActivity = subagentActivities.get(block.id);
+            const isActivityExpanded = expandedActivities.has(block.id);
+
             return (
               <div key={blockId} className="flex gap-2 items-start">
                 <div className={`w-4 h-5 flex-shrink-0 flex items-center justify-center text-foreground relative ${shouldBlink ? 'animate-pulse' : ''}`}>
@@ -208,6 +217,9 @@ export function MessageItem({
                     childrenMessages={childrenMessages}
                     expandedTasks={expandedTasks}
                     onToggleTaskExpanded={onToggleTaskExpanded}
+                    subagentActivity={subagentActivity}
+                    isActivityExpanded={isActivityExpanded}
+                    onToggleActivity={() => onToggleActivityExpanded?.(block.id)}
                   />
                 </div>
               </div>

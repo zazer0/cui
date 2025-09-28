@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import type { ChatMessage, StreamEvent, ToolResult } from '../types';
 import type { ContentBlock, ContentBlockParam } from '@anthropic-ai/sdk/resources/messages/messages';
 import type { PermissionRequest } from '@/types';
+import type { SubagentActivity } from '@/services/subagent-activity-parser';
 
 interface UseConversationMessagesOptions {
   onUserMessage?: (message: ChatMessage) => void;
@@ -23,6 +24,8 @@ export function useConversationMessages(options: UseConversationMessagesOptions 
   const [currentPermissionRequest, setCurrentPermissionRequest] = useState<PermissionRequest | null>(null);
   const [childrenMessages, setChildrenMessages] = useState<Record<string, ChatMessage[]>>({});
   const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());
+  const [subagentActivities, setSubagentActivities] = useState<Map<string, SubagentActivity>>(new Map());
+  const [expandedActivities, setExpandedActivities] = useState<Set<string>>(new Set());
 
   // Clear messages
   const clearMessages = useCallback(() => {
@@ -34,6 +37,8 @@ export function useConversationMessages(options: UseConversationMessagesOptions 
     setCurrentPermissionRequest(null);
     setChildrenMessages({});
     setExpandedTasks(new Set());
+    setSubagentActivities(new Map());
+    setExpandedActivities(new Set());
   }, []);
 
   // Add a message
@@ -201,6 +206,18 @@ export function useConversationMessages(options: UseConversationMessagesOptions 
         setCurrentPermissionRequest(event.data);
         options.onPermissionRequest?.(event.data);
         break;
+
+      case 'subagent_activity':
+        // Handle subagent activity updates
+        if (event.activity) {
+          setSubagentActivities(prev => {
+            const next = new Map(prev);
+            const activity = event.activity as SubagentActivity;
+            next.set(activity.toolUseId, activity);
+            return next;
+          });
+        }
+        break;
     }
   }, [addMessage, options, currentWorkingDirectory]);
 
@@ -294,6 +311,19 @@ export function useConversationMessages(options: UseConversationMessagesOptions 
     });
   }, []);
 
+  // Toggle activity expansion
+  const toggleActivityExpanded = useCallback((activityId: string) => {
+    setExpandedActivities(prev => {
+      const next = new Set(prev);
+      if (next.has(activityId)) {
+        next.delete(activityId);
+      } else {
+        next.add(activityId);
+      }
+      return next;
+    });
+  }, []);
+
   // Clear current permission request
   const clearPermissionRequest = useCallback(() => {
     setCurrentPermissionRequest(null);
@@ -310,11 +340,14 @@ export function useConversationMessages(options: UseConversationMessagesOptions 
     currentPermissionRequest,
     childrenMessages,
     expandedTasks,
+    subagentActivities,
+    expandedActivities,
     addMessage,
     clearMessages,
     handleStreamMessage,
     setAllMessages,
     toggleTaskExpanded,
+    toggleActivityExpanded,
     clearPermissionRequest,
     setPermissionRequest,
   };
