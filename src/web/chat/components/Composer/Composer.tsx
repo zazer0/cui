@@ -80,10 +80,10 @@ interface DirectoryDropdownProps {
   onDirectorySelect: (directory: string) => void;
 }
 
-function DirectoryDropdown({ 
-  selectedDirectory, 
-  recentDirectories, 
-  onDirectorySelect 
+function DirectoryDropdown({
+  selectedDirectory,
+  recentDirectories,
+  onDirectorySelect
 }: DirectoryDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -100,7 +100,7 @@ function DirectoryDropdown({
     });
 
   // Get shortname for display
-  const displayText = selectedDirectory === 'Select directory' 
+  const displayText = selectedDirectory === 'Select directory'
     ? selectedDirectory
     : recentDirectories[selectedDirectory]?.shortname || selectedDirectory.split('/').pop() || selectedDirectory;
 
@@ -311,7 +311,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   getMostRecentWorkingDirectory,
   model = 'default',
   onModelChange,
-  availableModels = ['default', 'opus', 'sonnet'],
+  availableModels = ['default', 'opus', 'opusplan', 'sonnet'],
   permissionRequest,
   onPermissionDecision,
   onStop,
@@ -352,14 +352,14 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLFormElement>(null);
-  
+
   // Audio recording state
-  const { 
-    state: audioState, 
-    startRecording, 
-    stopRecording, 
+  const {
+    state: audioState,
+    startRecording,
+    stopRecording,
     resetToIdle,
-    error: audioError, 
+    error: audioError,
     duration: recordingDuration,
     isSupported: isAudioSupported,
     audioData
@@ -414,7 +414,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
       if (mostRecent) {
         setSelectedDirectory(mostRecent);
         onDirectoryChange?.(mostRecent);
-        
+
         // Fetch file system entries for the auto-selected directory
         if (enableFileAutocomplete && onFetchFileSystem) {
           onFetchFileSystem(mostRecent)
@@ -476,13 +476,13 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
     // Find the last @ before cursor
     const beforeCursor = value.substring(0, cursorPosition);
     const lastAtIndex = beforeCursor.lastIndexOf('@');
-    
+
     if (lastAtIndex === -1) return null;
-    
+
     // Check if there's a space or newline between @ and cursor
     const afterAt = beforeCursor.substring(lastAtIndex + 1);
     if (afterAt.includes(' ') || afterAt.includes('\n')) return null;
-    
+
     return {
       triggerIndex: lastAtIndex,
       query: afterAt,
@@ -494,17 +494,17 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
     // Find the last / before cursor
     const beforeCursor = value.substring(0, cursorPosition);
     const lastSlashIndex = beforeCursor.lastIndexOf('/');
-    
+
     if (lastSlashIndex === -1) return null;
-    
+
     // Check if the slash is at the beginning of the input or after whitespace/newline
     const beforeSlash = beforeCursor.substring(0, lastSlashIndex);
     if (beforeSlash.trim() !== '' && !beforeSlash.endsWith('\n') && !beforeSlash.endsWith(' ')) return null;
-    
+
     // Check if there's a space or newline between / and cursor
     const afterSlash = beforeCursor.substring(lastSlashIndex + 1);
     if (afterSlash.includes(' ') || afterSlash.includes('\n')) return null;
-    
+
     return {
       triggerIndex: lastSlashIndex,
       query: afterSlash,
@@ -515,7 +515,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   const filterSuggestions = (query: string): FileSystemEntry[] => {
     if (!localFileSystemEntries) return []; // Return empty array if entries not loaded
     if (!query) return localFileSystemEntries.slice(0, 50); // Show first 50 entries when no query
-    
+
     const lowerQuery = query.toLowerCase();
     return localFileSystemEntries
       .filter(entry => entry.name.toLowerCase().includes(lowerQuery))
@@ -525,7 +525,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   const filterCommandSuggestions = (query: string): Command[] => {
     if (!localCommands) return []; // Return empty array if commands not loaded
     if (!query) return localCommands.slice(0, 50); // Show first 50 commands when no query
-    
+
     const lowerQuery = query.toLowerCase();
     return localCommands
       .filter(command => command.name.toLowerCase().includes(lowerQuery))
@@ -580,17 +580,17 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
 
   const handleAutocompleteSelection = (selection: string) => {
     if (!textareaRef.current) return;
-    
+
     const cursorPos = textareaRef.current.selectionStart;
-    
+
     if (autocomplete.type === 'command') {
       // For commands, replace the entire trigger sequence (including the /) with the selected command
       const newText = value.substring(0, autocomplete.triggerIndex) + selection + ' ' + value.substring(cursorPos);
       setValue(newText);
-      
+
       // Reset autocomplete state immediately
       resetAutocomplete();
-      
+
       // Set cursor position after the inserted selection and adjust height
       setTimeout(() => {
         if (textareaRef.current) {
@@ -604,10 +604,10 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
       // For files, keep the existing behavior (append after the @ symbol)
       const newText = value.substring(0, autocomplete.triggerIndex + 1) + selection + ' ' + value.substring(cursorPos);
       setValue(newText);
-      
+
       // Reset autocomplete state immediately
       resetAutocomplete();
-      
+
       // Set cursor position after the inserted selection and adjust height
       setTimeout(() => {
         if (textareaRef.current) {
@@ -624,15 +624,15 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
     const newValue = e.target.value;
     setValue(newValue);
     adjustTextareaHeight();
-    
+
     // Detect autocomplete triggers
     const cursorPos = e.target.selectionStart;
-    
+
     // Check for slash command autocomplete first (higher priority)
     const commandAutocompleteInfo = detectSlashCommandAutocomplete(newValue, cursorPos);
     if (commandAutocompleteInfo && onFetchCommands) {
       const suggestions = filterCommandSuggestions(commandAutocompleteInfo.query);
-      
+
       setAutocomplete(prev => ({
         isActive: true,
         triggerIndex: commandAutocompleteInfo.triggerIndex,
@@ -644,13 +644,13 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
       }));
       return;
     }
-    
+
     // Check for file autocomplete if enabled
     if (enableFileAutocomplete) {
       const fileAutocompleteInfo = detectAutocomplete(newValue, cursorPos);
       if (fileAutocompleteInfo) {
         const suggestions = filterSuggestions(fileAutocompleteInfo.query);
-        
+
         setAutocomplete(prev => ({
           isActive: true,
           triggerIndex: fileAutocompleteInfo.triggerIndex,
@@ -663,7 +663,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
         return;
       }
     }
-    
+
     // No autocomplete triggers found
     resetAutocomplete();
   };
@@ -681,7 +681,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
       showModelSelector ? selectedModel : undefined,
       permissionMode
     );
-    
+
     setValue('');
     resetAutocomplete();
   };
@@ -719,8 +719,8 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
               // Select the currently focused suggestion, or first if none
               const targetIndex = autocomplete.focusedIndex >= 0 ? autocomplete.focusedIndex : 0;
               const suggestion = autocomplete.suggestions[targetIndex];
-              const suggestionName = autocomplete.type === 'command' 
-                ? (suggestion as Command).name 
+              const suggestionName = autocomplete.type === 'command'
+                ? (suggestion as Command).name
                 : (suggestion as FileSystemEntry).name;
               handleAutocompleteSelection(suggestionName);
             }
@@ -791,7 +791,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
       if (result) {
         try {
           const transcription = await api.transcribeAudio(result.audioBase64, result.mimeType);
-          
+
           // Insert transcribed text at cursor position
           if (textareaRef.current && transcription.text.trim()) {
             const textarea = textareaRef.current;
@@ -799,14 +799,14 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
             const textBefore = value.substring(0, cursorPos);
             const textAfter = value.substring(cursorPos);
             const transcribedText = transcription.text.trim();
-            
+
             // Add space before if needed
             const needsSpaceBefore = textBefore.length > 0 && !textBefore.endsWith(' ') && !textBefore.endsWith('\n');
             const finalText = (needsSpaceBefore ? ' ' : '') + transcribedText;
-            
+
             const newText = textBefore + finalText + textAfter;
             setValue(newText);
-            
+
             // Set cursor position after inserted text
             setTimeout(() => {
               if (textareaRef.current) {
@@ -843,9 +843,9 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   };
 
   return (
-    <form 
+    <form
       ref={composerRef}
-      className="w-full relative" 
+      className="w-full relative"
       onSubmit={(e) => {
         e.preventDefault();
         handleSubmit(selectedPermissionMode);
@@ -874,7 +874,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
                 disabled={(isLoading || disabled) && !(permissionRequest && showPermissionUI)}
               />
             )}
-            
+
             {/* Hidden textarea during processing for text insertion */}
             {audioState === 'processing' && (
               <textarea
@@ -886,7 +886,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
                 disabled
               />
             )}
-            
+
           </div>
 
           {(showDirectorySelector || showModelSelector) && audioState === 'idle' && (
@@ -990,7 +990,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
                 </TooltipProvider>
               )
             )}
-            
+
             {permissionRequest && showPermissionUI ? (
               <div className="flex gap-2">
                 <Button
@@ -1035,11 +1035,10 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
             ) : audioState === 'idle' && (
               <div className="flex items-center gap-2">
                 {/* Combined Permission Mode Button with Dropdown */}
-                <div className={`flex items-center rounded-full overflow-hidden ${
-                  (!value.trim() || isLoading || disabled || (showDirectorySelector && selectedDirectory === 'Select directory'))
+                <div className={`flex items-center rounded-full overflow-hidden ${(!value.trim() || isLoading || disabled || (showDirectorySelector && selectedDirectory === 'Select directory'))
                     ? 'bg-foreground/5 text-foreground/50'
                     : 'bg-foreground text-background'
-                }`}>
+                  }`}>
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -1098,7 +1097,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
           </div>
         </div>
       </div>
-      
+
       {/* Autocomplete Dropdown */}
       {(enableFileAutocomplete || onFetchCommands) && (
         <AutocompleteDropdown
@@ -1111,10 +1110,10 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
           onFocusReturn={() => textareaRef.current?.focus()}
         />
       )}
-      
+
       {/* Permission Dialog */}
       {permissionRequest && showPermissionUI && (
-        <PermissionDialog 
+        <PermissionDialog
           permissionRequest={permissionRequest}
           isVisible={true}
         />
