@@ -572,38 +572,52 @@ export class CUIServer {
 
     // Handle process errors
     this.processManager.on('process-error', ({ streamingId, error }) => {
-      this.logger.debug('Received process-error event, forwarding to StreamManager', { 
-        streamingId, 
+      this.logger.debug('Received process-error event, forwarding to StreamManager', {
+        streamingId,
         error,
         errorLength: error?.toString().length || 0,
         clientCount: this.streamManager.getClientCount(streamingId)
       });
-      
+
       // Unregister session from status tracker on error
       this.logger.debug('Unregistering session from status tracker due to error', { streamingId });
       this.statusTracker.unregisterActiveSession(streamingId);
-      
+
       // Clean up conversation context on error (handled automatically in unregisterActiveSession)
-      
+
       const errorEvent: StreamEvent = {
         type: 'error' as const,
         error: error.toString(),
         streamingId: streamingId,
         timestamp: new Date().toISOString()
       };
-      
+
       this.logger.debug('Broadcasting error event to clients', {
         streamingId,
         errorEventKeys: Object.keys(errorEvent)
       });
-      
+
       this.streamManager.broadcast(streamingId, errorEvent);
     });
-    
+
+    // Handle subagent activity events
+    this.processManager.on('subagent-activity', ({ streamingId, activity }) => {
+      this.logger.debug('Received subagent-activity event', {
+        streamingId,
+        toolUseId: activity?.activity?.toolUseId,
+        status: activity?.activity?.status,
+        description: activity?.activity?.description
+      });
+
+      // Forward the subagent activity event to clients
+      this.streamManager.broadcast(streamingId, activity);
+    });
+
     this.logger.debug('ProcessManager integration setup complete', {
-      totalEventListeners: this.processManager.listenerCount('claude-message') + 
-                          this.processManager.listenerCount('process-closed') + 
-                          this.processManager.listenerCount('process-error')
+      totalEventListeners: this.processManager.listenerCount('claude-message') +
+                          this.processManager.listenerCount('process-closed') +
+                          this.processManager.listenerCount('process-error') +
+                          this.processManager.listenerCount('subagent-activity')
     });
   }
 

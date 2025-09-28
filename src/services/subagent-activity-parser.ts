@@ -221,7 +221,7 @@ export class SubagentActivityParser {
     // Handle array content (common in Claude messages)
     if (Array.isArray(message.content)) {
       return message.content
-        .map(item => {
+        .map((item: any) => {
           if (typeof item === 'string') {
             return item;
           }
@@ -236,7 +236,7 @@ export class SubagentActivityParser {
           }
           return '';
         })
-        .filter(text => text.length > 0)
+        .filter((text: string) => text.length > 0)
         .join(' ');
     }
 

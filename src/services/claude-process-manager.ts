@@ -15,6 +15,7 @@ import { FileSystemService } from './file-system-service.js';
 import { NotificationService } from './notification-service.js';
 import path from 'path';
 import { ClaudeRouterService } from './claude-router-service.js';
+import { SubagentActivityParser, SubagentActivity } from './subagent-activity-parser.js';
 
 // Get the directory of this module
 const __filename = fileURLToPath(import.meta.url);
@@ -40,6 +41,8 @@ export class ClaudeProcessManager extends EventEmitter {
   private fileSystemService?: FileSystemService;
   private notificationService?: NotificationService;
   private routerService?: ClaudeRouterService;
+  private subagentParser: SubagentActivityParser;
+  private activeSubagentActivities: Map<string, SubagentActivity> = new Map();
 
   constructor(historyReader: ClaudeHistoryReader, statusTracker: ConversationStatusManager, claudeExecutablePath?: string, envOverrides?: Record<string, string | undefined>, toolMetricsService?: ToolMetricsService, sessionInfoService?: SessionInfoService, fileSystemService?: FileSystemService) {
     super();
@@ -51,6 +54,7 @@ export class ClaudeProcessManager extends EventEmitter {
     this.toolMetricsService = toolMetricsService;
     this.sessionInfoService = sessionInfoService;
     this.fileSystemService = fileSystemService;
+    this.subagentParser = new SubagentActivityParser();
   }
 
   setRouterService(service?: ClaudeRouterService): void {
@@ -941,24 +945,149 @@ export class ClaudeProcessManager extends EventEmitter {
   }
 
   private handleClaudeMessage(streamingId: string, message: StreamEvent): void {
-    this.logger.debug('Handling Claude message', { 
-      streamingId, 
+    this.logger.debug('Handling Claude message', {
+      streamingId,
       messageType: message?.type,
       isError: message?.type === 'error',
-      isResult: message?.type === 'result'
+      isResult: message?.type === 'result',
+      hasToolUse: message?.type === 'assistant' && 'message' in message && Array.isArray(message.message?.content) && message.message.content.some((c: any) => c?.type === 'tool_use'),
+      hasParentToolUseId: 'parent_tool_use_id' in message && message.parent_tool_use_id !== undefined
     });
+
+    // Parse subagent activities from assistant messages with tool_use
+    if (message?.type === 'assistant') {
+      // Assistant messages have their content in the message field for stream messages
+      const assistantMessage = {
+        ...message.message,
+        role: 'assistant'
+      };
+      const activity = this.subagentParser.parseToolInvocation(assistantMessage);
+      if (activity) {
+        // Store the activity and emit initial event
+        const activityKey = `${streamingId}:${activity.toolUseId}`;
+        this.activeSubagentActivities.set(activityKey, activity);
+        this.emitSubagentActivity(streamingId, activity);
+
+        this.logger.debug('Created new subagent activity', {
+          streamingId,
+          toolUseId: activity.toolUseId,
+          toolName: activity.toolName,
+          description: activity.description
+        });
+      }
+    }
+
+    // Handle messages with parent_tool_use_id (child messages in subagent context)
+    if ('parent_tool_use_id' in message && message.parent_tool_use_id) {
+      const activityKey = `${streamingId}:${message.parent_tool_use_id}`;
+      const activity = this.activeSubagentActivities.get(activityKey);
+
+      if (activity) {
+        // Update activity status to running if it was pending
+        if (activity.status === 'pending') {
+          const updatedActivity = this.subagentParser.updateActivityStatus(activity, 'running');
+          this.activeSubagentActivities.set(activityKey, updatedActivity);
+          this.emitSubagentActivity(streamingId, updatedActivity);
+        }
+
+        // Add child message to activity
+        // Extract the actual message content from the stream message structure
+        const messageToAdd = message.type === 'assistant' || message.type === 'user'
+          ? { ...message.message, role: message.type }
+          : message;
+        const updatedActivity = this.subagentParser.addChildMessage(
+          this.activeSubagentActivities.get(activityKey)!,
+          messageToAdd
+        );
+        this.activeSubagentActivities.set(activityKey, updatedActivity);
+        this.emitSubagentActivity(streamingId, updatedActivity);
+
+        this.logger.debug('Updated subagent activity with child message', {
+          streamingId,
+          toolUseId: message.parent_tool_use_id,
+          messageType: message.type,
+          childMessageCount: updatedActivity.childMessages.length
+        });
+      }
+    }
+
+    // Handle tool results to mark activities as completed
+    // Tool results come as content blocks within user messages
+    if (message?.type === 'user' && message?.message?.content && Array.isArray(message.message.content)) {
+      for (const content of message.message.content) {
+        if (content?.type === 'tool_result') {
+          const activityKey = `${streamingId}:${content.tool_use_id}`;
+          const activity = this.activeSubagentActivities.get(activityKey);
+
+          if (activity) {
+            const status = content.is_error ? 'error' : 'completed';
+            const output = typeof content.content === 'string'
+              ? content.content
+              : JSON.stringify(content.content);
+            const updatedActivity = this.subagentParser.updateActivityStatus(activity, status, output);
+            this.activeSubagentActivities.set(activityKey, updatedActivity);
+            this.emitSubagentActivity(streamingId, updatedActivity);
+
+            this.logger.debug('Completed subagent activity', {
+              streamingId,
+              toolUseId: content.tool_use_id,
+              status,
+              hasOutput: !!output
+            });
+
+            // Clean up completed activities after a delay
+            setTimeout(() => {
+              this.activeSubagentActivities.delete(activityKey);
+            }, 60000); // Clean up after 1 minute
+          }
+        }
+      }
+    }
+
+    // Emit regular claude-message event (maintain backward compatibility)
     this.emit('claude-message', { streamingId, message });
   }
 
+  /**
+   * Emit a subagent activity event through the stream
+   */
+  private emitSubagentActivity(streamingId: string, activity: SubagentActivity): void {
+    const activityEvent: StreamEvent = {
+      type: 'subagent_activity',
+      streaming_id: streamingId,
+      activity,
+      timestamp: new Date().toISOString()
+    };
+
+    this.logger.debug('Emitting subagent activity event', {
+      streamingId,
+      toolUseId: activity.toolUseId,
+      status: activity.status,
+      description: activity.description
+    });
+
+    // Emit the event so it can be broadcast to clients
+    this.emit('subagent-activity', { streamingId, activity: activityEvent });
+  }
+
   private handleProcessClose(streamingId: string, code: number | null): void {
-    
+
     // Clear any pending timeouts for this session
     const timeouts = this.timeouts.get(streamingId);
     if (timeouts) {
       timeouts.forEach(timeout => clearTimeout(timeout));
       this.timeouts.delete(streamingId);
     }
-    
+
+    // Clean up any active subagent activities for this session
+    const keysToDelete: string[] = [];
+    for (const key of this.activeSubagentActivities.keys()) {
+      if (key.startsWith(`${streamingId}:`)) {
+        keysToDelete.push(key);
+      }
+    }
+    keysToDelete.forEach(key => this.activeSubagentActivities.delete(key));
+
     this.processes.delete(streamingId);
     this.outputBuffers.delete(streamingId);
     const config = this.conversationConfigs.get(streamingId);

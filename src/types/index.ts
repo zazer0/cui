@@ -181,11 +181,12 @@ export interface SystemStatusResponse {
 }
 
 // Stream event types
-export type StreamEvent = 
+export type StreamEvent =
   | { type: 'connected'; streaming_id: string; timestamp: string }
   | { type: 'permission_request'; data: PermissionRequest; streamingId: string; timestamp: string }
   | { type: 'error'; error: string; streamingId: string; timestamp: string }
   | { type: 'closed'; streamingId: string; timestamp: string }
+  | { type: 'subagent_activity'; streaming_id: string; activity: any; timestamp: string }
   | SystemInitMessage
   | AssistantStreamMessage
   | UserStreamMessage
